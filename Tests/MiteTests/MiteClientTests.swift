@@ -213,7 +213,10 @@ final class MiteClientTests: XCTestCase {
 
     func testOptOutStripsIdentifiedData() async throws {
         StubURLProtocol.responder = successResponder
-        let client = makeClient(config: makeTestConfig(identificationOptOut: true))
+        let client = makeClient(
+            config: makeTestConfig(identificationOptOut: true),
+            assistiveTech: screenReaderUser
+        )
 
         _ = try await client.submitBug(BugReportPayload(
             title: "t",
@@ -228,6 +231,7 @@ final class MiteClientTests: XCTestCase {
         XCTAssertNil(body?["reporter_name"])
         XCTAssertNil(body?["reporter_email"])
         XCTAssertNil(body?["device_info"])
+        XCTAssertNil(body?["assistive_tech"])
     }
 
     func testNetworkFaultQueuesReportAndRethrows() async throws {
