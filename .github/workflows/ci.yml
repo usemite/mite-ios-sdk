@@ -10,15 +10,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # One job on one macOS runner: macOS runners are scarce, and a second job
-  # waiting for one was cancelled after sitting in the queue.
   test:
     name: Build and test
-    runs-on: macos-15
+    # The self-hosted Mac. This repo is public, so never run a fork's code on
+    # it: pull requests only run when they come from a branch in this repo.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - run: xcodebuild -version
 
       - name: Swift tests (macOS host)
         run: swift test
