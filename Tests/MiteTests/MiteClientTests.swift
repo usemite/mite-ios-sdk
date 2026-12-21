@@ -8,9 +8,14 @@ final class MiteClientTests: XCTestCase {
     }
 
     private func makeClient(
-        config: MiteConfig = makeTestConfig()
+        config: MiteConfig = makeTestConfig(),
+        assistiveTech: AssistiveTech = .unavailable
     ) -> MiteClient {
-        MiteClient(config: config, session: makeStubSession())
+        MiteClient(
+            config: config,
+            session: makeStubSession(),
+            assistiveTechReader: { assistiveTech }
+        )
     }
 
     private func successResponder(_ request: URLRequest) -> Result<(Int, Data), URLError> {
@@ -79,6 +84,81 @@ final class MiteClientTests: XCTestCase {
 
         XCTAssertNil(StubURLProtocol.recorded.last?.bodyJSON?["environment"])
     }
+
+    // MARK: - Assistive tech
+
+    private let screenReaderUser = AssistiveTech(
+        screen_reader: true,
+        reduce_motion: false,
+        bold_text: true,
+        grayscale: false,
+        invert_colors: false,
+        reduce_transparency: true,
+        font_scale: 1.65
+    )
+
+    func testAssistiveTechRidesOnTheReport() async throws {
+        StubURLProtocol.responder = successResponder
+        let client = makeClient(assistiveTech: screenReaderUser)
+
+        _ = try await client.submitBug(BugReportPayload(title: "t", description: "d"))
+
+        let tech = StubURLProtocol.recorded.last?.bodyJSON?["assistive_tech"] as? [String: Any]
+        XCTAssertEqual(tech?["screen_reader"] as? Bool, true)
+        XCTAssertEqual(tech?["reduce_motion"] as? Bool, false)
+        XCTAssertEqual(tech?["bold_text"] as? Bool, true)
+        XCTAssertEqual(tech?["grayscale"] as? Bool, false)
+        XCTAssertEqual(tech?["invert_colors"] as? Bool, false)
+        XCTAssertEqual(tech?["reduce_transparency"] as? Bool, true)
+        XCTAssertEqual(tech?["font_scale"] as? Double, 1.65)
+    }
+
+    func testUnreadableAssistiveTechIsSentAsNullNotFalse() async throws {
+        StubURLProtocol.responder = successResponder
+        let client = makeClient(assistiveTech: .unavailable)
+
+        _ = try await client.submitBug(BugReportPayload(title: "t", description: "d"))
+
+        let tech = StubURLProtocol.recorded.last?.bodyJSON?["assistive_tech"] as? [String: Any]
+        XCTAssertEqual(tech?.count, 7)
+        for key in [
+            "screen_reader", "reduce_motion", "bold_text", "grayscale",
+            "invert_colors", "reduce_transparency", "font_scale",
+        ] {
+            XCTAssertTrue(tech?[key] is NSNull, "\(key) should be null")
+        }
+    }
+
+    func testQueuedReportKeepsAssistiveTech() async throws {
+        StubURLProtocol.responder = { _ in .failure(URLError(.notConnectedToInternet)) }
+        let client = makeClient(
+            config: makeTestConfig(enableOfflineQueue: true),
+            assistiveTech: screenReaderUser
+        )
+
+        _ = try? await client.submitBug(BugReportPayload(title: "t", description: "d"))
+
+        // The network is back. The replayed body is the one that was queued.
+        StubURLProtocol.responder = successResponder
+        await client.flushOfflineQueue()
+
+        let tech = StubURLProtocol.recorded.last?.bodyJSON?["assistive_tech"] as? [String: Any]
+        XCTAssertEqual(tech?["screen_reader"] as? Bool, true)
+        XCTAssertEqual(tech?["font_scale"] as? Double, 1.65)
+    }
+
+    #if !canImport(UIKit)
+    func testDefaultReaderSendsNullsWithoutUIKit() async throws {
+        StubURLProtocol.responder = successResponder
+        let client = MiteClient(config: makeTestConfig(), session: makeStubSession())
+
+        _ = try await client.submitBug(BugReportPayload(title: "t", description: "d"))
+
+        let tech = StubURLProtocol.recorded.last?.bodyJSON?["assistive_tech"] as? [String: Any]
+        XCTAssertTrue(tech?["screen_reader"] is NSNull)
+        XCTAssertTrue(tech?["font_scale"] is NSNull)
+    }
+    #endif
 
     func testSubmitBugWithoutAPIKeyThrows() async {
         let client = makeClient(config: makeTestConfig(apiKey: nil))

@@ -9,6 +9,7 @@ public actor MiteClient {
     private let announcementStore: AnnouncementStore
     private let triageContext: TriageContext
     private let deviceInfo: [String: String]
+    private let assistiveTechReader: AssistiveTechReader
     private var offlineQueue: OfflineQueue?
     #if canImport(Network)
     private var networkMonitor: NetworkStateMonitor?
@@ -24,8 +25,21 @@ public actor MiteClient {
     /// one wasted request.
     private var reportQuotaRefusal: MiteQuotaRefusal?
 
-    public init(config: MiteConfig, session: URLSession = .shared) {
+    public convenience init(config: MiteConfig, session: URLSession = .shared) {
+        self.init(
+            config: config,
+            session: session,
+            assistiveTechReader: { AssistiveTechSettings.read() }
+        )
+    }
+
+    init(
+        config: MiteConfig,
+        session: URLSession,
+        assistiveTechReader: @escaping AssistiveTechReader
+    ) {
         self.config = config
+        self.assistiveTechReader = assistiveTechReader
         self.apiClient = APIClient(
             baseURL: config.endpoint,
             timeout: config.timeout,
@@ -130,7 +144,13 @@ public actor MiteClient {
             uploaded = outcome.uploaded
         }
 
-        let wire = buildBugReportWire(payload, attachments: uploaded.isEmpty ? nil : uploaded)
+        // Read at submission time on the main actor, so it is current.
+        let assistiveTech = await assistiveTechReader()
+        let wire = buildBugReportWire(
+            payload,
+            attachments: uploaded.isEmpty ? nil : uploaded,
+            assistiveTech: assistiveTech
+        )
 
         do {
             let report: BugReportResponse = try await apiClient.post(
@@ -387,7 +407,8 @@ public actor MiteClient {
 
     private func buildBugReportWire(
         _ payload: BugReportPayload,
-        attachments: [UploadedAttachment]?
+        attachments: [UploadedAttachment]?,
+        assistiveTech: AssistiveTech
     ) -> BugReportWire {
         let environment = triageContext.snapshot()
             .merging(payload.environment ?? [:]) { _, app in app }
@@ -401,6 +422,7 @@ public actor MiteClient {
             actual_behavior: payload.actualBehavior,
             app_version: payload.appVersion,
             environment: environment.isEmpty ? nil : environment,
+            assistive_tech: assistiveTech,
             attachments: attachments
         )
 

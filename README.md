@@ -53,6 +53,15 @@ Network faults throw `MiteError`. When the offline queue is on (default),
 a report that fails with a network fault is queued and retried each 30
 seconds. Attachments are not queued.
 
+## Assistive-tech settings
+
+Every bug report carries an `assistive_tech` object with the reporter's
+VoiceOver, reduce motion, bold text, grayscale, invert colors and reduce
+transparency settings, and `font_scale`, a multiplier of the default text size
+(`large` is 1.0). A setting the SDK cannot read is `null`, never `false`. On
+platforms without UIKit every field is `null`. The values are read when the
+report is submitted.
+
 ## Triage context
 
 Every bug report carries the current screen, the last recorded error and the
