@@ -98,5 +98,6 @@ struct BugReportWire: Encodable {
     var app_version: String?
     var environment: [String: String]?
     var device_info: [String: String]?
+    var assistive_tech: AssistiveTech?
     var attachments: [UploadedAttachment]?
 }
