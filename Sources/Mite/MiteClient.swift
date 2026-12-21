@@ -422,7 +422,6 @@ public actor MiteClient {
             actual_behavior: payload.actualBehavior,
             app_version: payload.appVersion,
             environment: environment.isEmpty ? nil : environment,
-            assistive_tech: assistiveTech,
             attachments: attachments
         )
 
@@ -431,6 +430,8 @@ public actor MiteClient {
             wire.reporter_name = payload.reporterName
             wire.reporter_email = payload.reporterEmail
             wire.device_info = payload.deviceInfo ?? deviceInfo
+            // Screen reader use is sensitive, so it follows the opt-out too.
+            wire.assistive_tech = assistiveTech
         }
 
         return wire

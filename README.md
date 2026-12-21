@@ -55,7 +55,8 @@ seconds. Attachments are not queued.
 
 ## Assistive-tech settings
 
-Every bug report carries an `assistive_tech` object with the reporter's
+Unless identification is opted out, every bug report carries an
+`assistive_tech` object with the reporter's
 VoiceOver, reduce motion, bold text, grayscale, invert colors and reduce
 transparency settings, and `font_scale`, a multiplier of the default text size
 (`large` is 1.0). A setting the SDK cannot read is `null`, never `false`. On
@@ -147,7 +148,7 @@ await Mite.shared.setIdentificationOptOut(true)
 The SDK keeps a stable anonymous id (`anon_<uuid>`) in `UserDefaults`.
 Pass your own `MiteIdentityStorage` in `MiteConfig` to store it elsewhere.
 When identification is opted out, the SDK sends no user ids, contact
-fields, metadata, or device info.
+fields, metadata, device info, or assistive-tech settings.
 
 ## Quota callbacks
 
