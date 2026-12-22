@@ -164,8 +164,14 @@ Mite.configure(MiteConfig(
 ## Development
 
 ```bash
+git config core.hooksPath .githooks   # once per clone
 swift test
 ```
+
+There is no CI. The git hook runs `scripts/test-gate.sh` before each push: the
+tests on macOS and on an iOS simulator, then the example app build. It refuses
+the push if any of them fails. Run `scripts/test-gate.sh run` to do the same
+ahead of a push; a commit that passed is not tested twice.
 
 The design spec is in
 [docs/superpowers/specs/2026-08-09-mite-ios-sdk-v1-design.md](docs/superpowers/specs/2026-08-09-mite-ios-sdk-v1-design.md).
