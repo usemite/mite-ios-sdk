@@ -1,0 +1,4 @@
+#!/bin/sh
+# CI doesn't run the tests, so a push is refused until they pass on the commits
+# it sends. Turn this on once per clone: git config core.hooksPath .githooks
+exec scripts/test-gate.sh pre-push
