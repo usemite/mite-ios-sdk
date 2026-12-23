@@ -100,4 +100,17 @@ struct BugReportWire: Encodable {
     var device_info: [String: String]?
     var assistive_tech: AssistiveTech?
     var attachments: [UploadedAttachment]?
+
+    /// The report as it may be sent under an identification opt-out: without
+    /// the fields that identify the reporter or their device. Screen reader
+    /// use is sensitive, so `assistive_tech` goes too.
+    func withoutIdentity() -> BugReportWire {
+        var wire = self
+        wire.user_identifier = nil
+        wire.reporter_name = nil
+        wire.reporter_email = nil
+        wire.device_info = nil
+        wire.assistive_tech = nil
+        return wire
+    }
 }
