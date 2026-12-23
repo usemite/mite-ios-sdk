@@ -171,8 +171,15 @@ public actor MiteClient {
             if let queue = offlineQueue, isNetworkError(error) {
                 var queuedWire = wire
                 queuedWire.attachments = nil
-                if let body = try? JSONEncoder().encode(queuedWire) {
-                    await queue.enqueue(path: "/api/v1/bug-reports", body: body)
+                let report = queuedWire
+                await queue.enqueue(path: "/api/v1/bug-reports") { [weak self] in
+                    // The user may have opted out while the report waited. If
+                    // the client is gone, the setting is unknown, so send no
+                    // identity.
+                    let optedOut = await self?.identificationOptOut ?? true
+                    return try JSONEncoder().encode(
+                        optedOut ? report.withoutIdentity() : report
+                    )
                 }
             }
 
@@ -413,28 +420,24 @@ public actor MiteClient {
         let environment = triageContext.snapshot()
             .merging(payload.environment ?? [:]) { _, app in app }
 
-        var wire = BugReportWire(
+        let wire = BugReportWire(
             title: payload.title,
             description: payload.description,
             anonymous_id: currentAnonymousId,
+            user_identifier: currentUserIdentifier,
+            reporter_name: payload.reporterName,
+            reporter_email: payload.reporterEmail,
             steps_to_reproduce: payload.stepsToReproduce,
             expected_behavior: payload.expectedBehavior,
             actual_behavior: payload.actualBehavior,
             app_version: payload.appVersion,
             environment: environment.isEmpty ? nil : environment,
+            device_info: payload.deviceInfo ?? deviceInfo,
+            assistive_tech: assistiveTech,
             attachments: attachments
         )
 
-        if !identificationOptOut {
-            wire.user_identifier = currentUserIdentifier
-            wire.reporter_name = payload.reporterName
-            wire.reporter_email = payload.reporterEmail
-            wire.device_info = payload.deviceInfo ?? deviceInfo
-            // Screen reader use is sensitive, so it follows the opt-out too.
-            wire.assistive_tech = assistiveTech
-        }
-
-        return wire
+        return identificationOptOut ? wire.withoutIdentity() : wire
     }
 
     private func buildIdentifyWire(_ payload: IdentifyPayload) -> IdentifyWire {

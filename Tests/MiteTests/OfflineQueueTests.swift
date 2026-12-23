@@ -21,8 +21,8 @@ final class OfflineQueueTests: XCTestCase {
         StubURLProtocol.responder = { _ in .success((200, Data("{}".utf8))) }
         let queue = OfflineQueue(apiClient: makeAPIClient())
 
-        await queue.enqueue(path: "/api/v1/bug-reports", body: Data(#"{"a":1}"#.utf8))
-        await queue.enqueue(path: "/api/v1/bug-reports", body: Data(#"{"a":2}"#.utf8))
+        await queue.enqueue(path: "/api/v1/bug-reports", body: { Data(#"{"a":1}"#.utf8) })
+        await queue.enqueue(path: "/api/v1/bug-reports", body: { Data(#"{"a":2}"#.utf8) })
         await queue.flush()
 
         let pending = await queue.pendingCount
@@ -41,7 +41,7 @@ final class OfflineQueueTests: XCTestCase {
             received.set(refusal)
         }
 
-        await queue.enqueue(path: "/api/v1/bug-reports", body: Data("{}".utf8))
+        await queue.enqueue(path: "/api/v1/bug-reports", body: { Data("{}".utf8) })
         await queue.flush()
 
         // A refusal cannot succeed on a retry, so the item is gone.
@@ -55,7 +55,7 @@ final class OfflineQueueTests: XCTestCase {
         StubURLProtocol.responder = { _ in .success((500, Data("{}".utf8))) }
         let queue = OfflineQueue(apiClient: makeAPIClient(), maxRetries: 2)
 
-        await queue.enqueue(path: "/api/v1/bug-reports", body: Data("{}".utf8))
+        await queue.enqueue(path: "/api/v1/bug-reports", body: { Data("{}".utf8) })
 
         await queue.flush()
         var pending = await queue.pendingCount
@@ -72,7 +72,7 @@ final class OfflineQueueTests: XCTestCase {
         let queue = OfflineQueue(apiClient: makeAPIClient())
 
         for index in 0...OfflineQueue.maxQueueSize {
-            await queue.enqueue(path: "/p", body: Data("\(index)".utf8))
+            await queue.enqueue(path: "/p", body: { Data("\(index)".utf8) })
         }
 
         let pending = await queue.pendingCount

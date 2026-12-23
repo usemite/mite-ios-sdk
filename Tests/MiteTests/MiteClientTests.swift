@@ -255,6 +255,48 @@ final class MiteClientTests: XCTestCase {
         await client.flushOfflineQueue()
         let afterFlush = await client.pendingRequestCount
         XCTAssertEqual(afterFlush, 0)
+        XCTAssertNotNil(StubURLProtocol.recorded.last?.bodyJSON?["device_info"])
+    }
+
+    func testOptOutStripsIdentifiedDataFromQueuedReport() async throws {
+        StubURLProtocol.responder = { _ in
+            .success((200, Data(#"{"id":"u1","created":true}"#.utf8)))
+        }
+        let client = makeClient(
+            config: makeTestConfig(enableOfflineQueue: true),
+            assistiveTech: screenReaderUser
+        )
+        try await client.identify(IdentifyPayload(userIdentifier: "user-1"))
+
+        StubURLProtocol.responder = { _ in .failure(URLError(.notConnectedToInternet)) }
+        _ = try? await client.submitBug(BugReportPayload(
+            title: "t",
+            description: "d",
+            reporterName: "Ann",
+            reporterEmail: "ann@example.com"
+        ))
+        let pending = await client.pendingRequestCount
+        XCTAssertEqual(pending, 1)
+        // Without this, the checks below could pass on a report that never
+        // had an identity.
+        let original = StubURLProtocol.recorded.last?.bodyJSON
+        XCTAssertEqual(original?["user_identifier"] as? String, "user-1")
+        XCTAssertNotNil(original?["assistive_tech"])
+
+        StubURLProtocol.responder = successResponder
+        await client.setIdentificationOptOut(true)
+        await client.flushOfflineQueue()
+
+        let request = StubURLProtocol.recorded.last
+        XCTAssertEqual(request?.url.path, "/api/v1/bug-reports")
+        let body = request?.bodyJSON
+        XCTAssertEqual(body?["title"] as? String, "t")
+        XCTAssertNotNil(body?["anonymous_id"])
+        XCTAssertNil(body?["user_identifier"])
+        XCTAssertNil(body?["reporter_name"])
+        XCTAssertNil(body?["reporter_email"])
+        XCTAssertNil(body?["device_info"])
+        XCTAssertNil(body?["assistive_tech"])
     }
 
     func testStorageRefusalDropsAttachmentsButSendsReport() async throws {

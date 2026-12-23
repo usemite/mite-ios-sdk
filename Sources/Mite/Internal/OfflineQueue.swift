@@ -7,7 +7,7 @@ actor OfflineQueue {
     struct Item {
         let id: String
         let path: String
-        let body: Data
+        let body: @Sendable () async throws -> Data
         let timestamp: Date
         var retries: Int
     }
@@ -41,7 +41,10 @@ actor OfflineQueue {
         items.count
     }
 
-    func enqueue(path: String, body: Data) {
+    /// `body` runs right before each send, not when the request is queued, so
+    /// the owner can apply settings that changed while the request waited,
+    /// such as an identification opt-out.
+    func enqueue(path: String, body: @escaping @Sendable () async throws -> Data) {
         if items.count >= Self.maxQueueSize {
             // Drop the oldest item to make room.
             items.removeFirst()
@@ -73,7 +76,7 @@ actor OfflineQueue {
             }
 
             do {
-                try await apiClient.postRaw(item.path, bodyData: item.body)
+                try await apiClient.postRaw(item.path, bodyData: item.body())
                 completed.insert(item.id)
             } catch {
                 // A plan quota refusal cannot succeed on a retry. Drop it now,
